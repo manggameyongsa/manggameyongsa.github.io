@@ -317,10 +317,40 @@ frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src &a
 root.append(frame)}
 }
 const logPath = (k,j,i) => `/logs/${k}/${j}/${i}`
+const maxLogFileBytes = 2 * 1024 * 1024
+
+async function compressLogFile(file){
+  const blob=await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).blob()
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader()
+    reader.onload=()=>resolve(reader.result.split(',',2)[1])
+    reader.onerror=()=>reject(new Error(apiMessages.invalid_attachment))
+    reader.readAsDataURL(blob)
+  })
+}
+
+async function decompressLogFile(encoded){
+  try {
+    const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(encoded)
+      :Uint8Array.from(atob(encoded),character=>character.charCodeAt(0))
+    let size=0
+    const limit=new TransformStream({transform(chunk,controller){
+      size+=chunk.byteLength
+      if(size>maxLogFileBytes)throw new Error(apiMessages.log_too_large)
+      controller.enqueue(chunk)
+    }})
+    return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+      .pipeThrough(limit)).text()
+  } catch {
+    throw new Error('HTML 첨부를 열 수 없어요.')
+  }
+}
 
 async function readLog(path,password) {
-  return password === undefined ? trpgApi(path)
-    : trpgApi(path+'/unlock', {method:'POST',body:{credential:await passwordCredential(password,path)}})
+  const entry=password === undefined ? await trpgApi(path)
+    : await trpgApi(path+'/unlock', {method:'POST',body:{credential:await passwordCredential(password,path)}})
+  if(entry.htmlGzip)entry.html=await decompressLogFile(entry.htmlGzip)
+  return entry
 }
 
 async function view(k,j,type,only=false){
@@ -571,30 +601,36 @@ function roundForm(path,table,marker,body,currentPassword){
 <label>회차 이름<input name="label" maxlength="200" placeholder="예) 2회차 · 등탑" value="${esc(body.label||'')}"></label>
 <label>로그 본문<textarea name="log" maxlength="100000" rows="8">${esc(body.log||'')}</textarea></label>
 <label>HTML 로그<input type="file" name="file" accept=".htm,.html"></label>
+<small>HTML 파일은 최대 2 MB까지 첨부할 수 있어요.</small>
 ${body.html?'<label><input type="checkbox" name="remove"> 첨부 삭제</label>':''}
 <label>열람 비밀번호<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="${currentPassword?'공란이면 기존 잠금 유지':'선택 · 12자 이상'}"></label>
 ${currentPassword?'<label><input type="checkbox" name="clearLock"> 잠금 해제</label>':''}
 <button class="submit">저장</button></form>`)
   const form=detail.querySelector('form')
-  form.onsubmit=event=>{
+  form.onsubmit=async event=>{
     event.preventDefault()
-    saveRound(form,path,table,marker,body.html,currentPassword)
+    const button=form.querySelector('button[type=submit],button:not([type])')
+    if(button.disabled)return
+    button.disabled=true
+    try{await saveRound(form,path,table,marker,Boolean(body.html),currentPassword)}
+    finally{button.disabled=false}
   }
 }
 
-async function saveRound(form,path,table,marker,previousHtml,currentPassword){
+async function saveRound(form,path,table,marker,hasPreviousHtml,currentPassword){
   const {label,log,file,password,remove,clearLock}=Object.fromEntries(new FormData(form))
-  if(file.size>600_000)return alert('HTML 파일이 너무 커요.')
-  const html=file.size?await file.text():remove?'':previousHtml||''
-  if(!log.trim()&&!html.trim())return alert('텍스트나 HTML 로그를 추가해 주세요.')
+  if(file.size>maxLogFileBytes)return alert(apiMessages.log_too_large)
+  const attachmentMode=file.size?'replace':remove?'remove':'keep'
+  if(!log.trim()&&!file.size&&(remove||!hasPreviousHtml))return alert('텍스트나 HTML 로그를 추가해 주세요.')
   const passwordMode=clearLock?'clear':password?'set':'keep'
-  const [credential,currentCredential]=await Promise.all([
+  const [credential,currentCredential,htmlGzip]=await Promise.all([
     passwordMode==='set'?passwordCredential(password,path,true):undefined,
     currentPassword?passwordCredential(currentPassword,path):undefined,
+    file.size?compressLogFile(file):undefined,
   ])
   if(!form.isConnected)return
   return persist(path,{method:'PUT',token:editToken(table),body:{
-    label,log,html,passwordMode,credential,currentCredential,revision:marker?.revision??null,
+    label,log,htmlGzip,attachmentMode,passwordMode,credential,currentCredential,revision:marker?.revision??null,
   }})
 }
 function editReview(k,j){
