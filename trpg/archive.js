@@ -209,7 +209,7 @@ state=data[active];roster=state.pcs
 editing=admin||editorFor(active)
 document.body.className=active?'room '+(active%2?'':'dusk'):''
 document.body.style.cssText=''
-document.title=active?state.name:'주사위 서재'
+document.title=active?state.name:'용구 로그'
 let part=location.hash.match(/^#story\/(\d+)\/(\d+)(?:\/table)?$/)
 if(part&&data[+part[1]]?.logs[+part[2]])return story(+part[1],+part[2])
 if(active&&!admin&&!editing&&guest!==active)return gate()
