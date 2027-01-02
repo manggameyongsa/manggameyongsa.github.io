@@ -71,11 +71,28 @@ function showPC(i){
 }
 let data,state,editing=false,adminSession,editorSession,saving=false
 let admin=false
+const storyAddresses=new Map(),readAddresses=new Map()
 const today=()=>new Date(Date.now()+32400000).toISOString().slice(0,10)
+
+function setArchive(tables){
+  data=tables
+  storyAddresses.clear()
+  readAddresses.clear()
+  data.forEach((table,k)=>table.logs.forEach((item,j)=>{
+    if(item.shareSlug)storyAddresses.set(item.shareSlug,{k,j})
+    reviewsFor(item).forEach((review,i)=>{
+      if(review?.shareSlug&&!review.deleted)readAddresses.set(review.shareSlug,{k,j,type:reviewType(i)})
+    })
+    const rounds=[item.round,...(item.more??[])]
+    rounds.forEach((round,i)=>{
+      if(round?.shareSlug&&hasLog(round))readAddresses.set(round.shareSlug,{k,j,type:i?'log'+i:'log'})
+    })
+  }))
+}
 
 async function refreshArchive() {
   const { tables } = await trpgApi('/archive')
-  data = tables
+  setArchive(tables)
   render()
 }
 
@@ -84,7 +101,7 @@ async function start() {
     const [{tables},{admin:rememberedAdmin,editor:rememberedEditor}]=await Promise.all([
       trpgApi('/archive'),trpgApi('/auth/session'),
     ])
-    data=tables
+    setArchive(tables)
     adminSession=rememberedAdmin
     editorSession=rememberedEditor
     if(editorSession){
@@ -170,7 +187,7 @@ return `<button onclick="view(${k},${j},'${type}')">${label} ↗</button><button
 const reviewType=i=>i?'review'+i:'review'
 const reviewWriter=item=>item.writer||'작성자 미표기'
 function reviewsFor(story){
-  return story.reviews??(story.review?[{body:story.review,writer:story.writer,spoiler:story.spoiler}]:[])
+  return story.reviews??(story.review?[{body:story.review,writer:story.writer,spoiler:story.spoiler,shareSlug:story.reviewShareSlug}]:[])
 }
 function reviewRows(k,j,{showStory=false,editable=false,showContext=false}={}){
   const story=data[k].logs[j]
@@ -182,7 +199,19 @@ function reviewRows(k,j,{showStory=false,editable=false,showContext=false}={}){
   </div>`).join('')
 }
 let guest=-1,player='',pos=0,filter4=''
-const storyURL=(k,j)=>'#story/'+k+'/'+j+(active?'/table':'')
+const tableAddress=id=>data[id]?.shareSlug
+const tableURL=id=>'#table/'+tableAddress(id)
+const storyURL=(k,j,fromTable=Boolean(active))=>'#story/'+data[k].logs[j].shareSlug+(fromTable?'/table':'')
+
+function tableFromAddress(address){
+  if(!/^t-[0-9a-f]{32}$/.test(address))return -1
+  return data?.findIndex(table=>table.shareSlug===address)??-1
+}
+
+function storyFromHash(hash){
+  const match=hash.match(/^#story\/([0-9a-f]{32})(?:\/table)?$/)
+  return match?storyAddresses.get(match[1]):undefined
+}
 function artNo(k,j){return k===0&&j===1?5:([1,0,2][k]??k)+(k===2?2:3)*j}
 function entries(id=0,reviews=false){
 return lineup().filter(({k})=>!id||k===id).map(({k,j,l})=>{
@@ -213,7 +242,7 @@ const form = state.shared ? `<form onsubmit="event.preventDefault();tableLogin(t
 page.innerHTML=`<div class=gate><small>${esc(state.rule)}</small><h1>${esc(state.name)}</h1>${cover(active)}${form}<button onclick="guest=active;render()">외부인으로 둘러보기 →</button></div>`
 }
 function story(k,j){
-let t=data[k],l=t.logs[j],back=location.hash.endsWith('/table')&&k?'#table/'+k:'#sessions'
+let t=data[k],l=t.logs[j],back=location.hash.endsWith('/table')&&k?tableURL(k):'#sessions'
 let fields=[['룰',l.rule??t.rule],['플레이 날짜',l.date],['GM',l.gm],['PL',l.pl],['PC',l.pc],['고정탁',k?t.name:''],['작성자',l.author]].filter(a=>a[1])
 let episodes=[l.round,...l.more||[]].map((v,i)=>hasLog(v)?`<div class=row4><b>${esc(v.label||i+1+'회차')}</b>${links(k,j,i?'log'+i:'log')}${editButtons(k,j,i)}</div>`:'').join('')
 const reviews=reviewRows(k,j,{editable:editing})
@@ -268,22 +297,23 @@ dialogActions.replaceChildren()
 detail.innerHTML=''
 admin=Boolean(validSession(adminSession))
 if(location.hash.startsWith('#read/')){
-let [,k,j,type]=location.hash.slice(1).split('/')
 document.body.className='';document.body.style.cssText='';active=0;editing=false
-const exists=/^\d+$/.test(k)&&/^\d+$/.test(j)&&data[+k]?.logs[+j]&&/^(log|review)(?:[1-9][0-9]*)?$/.test(type)
-const item=exists?record(+k,+j,type):null
-if(!item||(!type.startsWith('review')&&!hasLog(item))){page.textContent='기록을 찾지 못했어요.';return}
-page.innerHTML='<div class=only></div>';view(+k,+j,type,true);return
+const item=readAddresses.get(location.hash.slice(6))
+if(!item){page.textContent='기록을 찾지 못했어요.';return}
+page.innerHTML='<div class=only></div>';view(item.k,item.j,item.type,true);return
 }
-let id=Number(location.hash.split('/')[1])
-active=Number.isInteger(id)&&id>0&&data[id]?id:0
+const tableRoute=location.hash.startsWith('#table/')
+const part=storyFromHash(location.hash)
+const id=tableRoute?tableFromAddress(location.hash.slice(7)):part?.k??0
+active=id>0&&data[id]?id:0
 state=data[active];roster=state.pcs
 editing=admin||editorFor(active)
 document.body.className=active?'room '+(active%2?'':'dusk'):''
 document.body.style.cssText=''
 document.title=active?state.name:'용구 로그'
-let part=location.hash.match(/^#story\/(\d+)\/(\d+)(?:\/table)?$/)
-if(part&&data[+part[1]]?.logs[+part[2]])return story(+part[1],+part[2])
+if(tableRoute&&!active){page.innerHTML='<p>고정탁을 찾지 못했어요. <a href="#home">고정탁 목록 ↗</a></p>';return}
+if(part)return story(part.k,part.j)
+if(location.hash.startsWith('#story/')){page.innerHTML='<p>기록을 찾지 못했어요. <a href="#sessions">전체 세션 ↗</a></p>';return}
 if(active&&!admin&&!editing&&guest!==active)return gate()
 if(!active){
 page.innerHTML=`<div class=top><span class=logo>𝕽</span><button onclick="jump('sessions')">[ 전체 세션 ]</button><button onclick="jump('tables')">[ 고정탁 ]</button><button onclick="stickers()">[ 이모티콘 ]</button>${admin?'<button onclick="manageRules()">[ 룰 관리 ]</button>':''}<button class=submit onclick="editLog(0)">기록 쓰기 ↗</button></div>
@@ -299,7 +329,7 @@ page.innerHTML=`<div class=top><span class=logo>𝕽</span><button onclick="jump
 </div>
 </div>
 <section id=sessions><h2>Sessions<small>전체 세션 · ${lineup().length}</small></h2><select id=filter4 aria-label="고정탁 필터"><option value="">전체 세션</option>${options(-1)}</select></section><div class=mail><div id=rail tabindex="0" aria-label="전체 세션 가로 목록">${entries()}</div><div class=bar><span id=count4></span><div><button aria-label="이전" onclick="slide(-1)">←</button><button aria-label="다음" onclick="slide(1)">→</button></div></div></div>
-<section id=tables><h2>Tables<small>고정탁 · ${data.length-1}</small></h2><button onclick="tableForm(0)">＋ 고정탁 만들기</button></section><div class=shelf>${data.slice(1).map((t,i)=>`<a href="#table/${i+1}">${cover(i+1)}</a>`).join('')}</div>
+<section id=tables><h2>Tables<small>고정탁 · ${data.length-1}</small></h2><button onclick="tableForm(0)">＋ 고정탁 만들기</button></section><div class=shelf>${data.slice(1).map((t,i)=>`<a href="${tableURL(i+1)}">${cover(i+1)}</a>`).join('')}</div>
 <button class=endmark onclick="window.scrollTo({top:0,behavior:'smooth'})">After the Roll ↑</button><footer>${admin?'<button onclick="manageRules()">룰 관리</button><button onclick="backup()">목록 백업 ↓</button>':''}<button onclick="${admin?'logout(true)':'adminForm()'}">${admin?'관리자 로그아웃':'관리자 로그인'}</button></footer>`
 railSetup();tune();if(location.hash==='#sessions')jump('sessions')
 return}
@@ -323,7 +353,7 @@ popup(`<h2>고정탁 ${id?'수정':'만들기'}</h2><form onsubmit="event.preven
 }
 async function updateTable(form,id){
 let {title,rule,desc}=Object.fromEntries(new FormData(form)),k=id||data.length
-if(await commit({...id?state:{pcs:[],logs:[]},members:admin?form.elements.members.value:state.members,name:title,rule,desc,pic:await setPic(form,id?state.pic:"")},k))location.hash='table/'+k
+if(await commit({...id?state:{pcs:[],logs:[]},members:admin?form.elements.members.value:state.members,name:title,rule,desc,pic:await setPic(form,id?state.pic:"")},k))location.hash=tableURL(k)
 }
 function editLog(id,j=-1){
 if(!active&&!owner()||active&&!editing)return
@@ -353,7 +383,7 @@ l.theme=Object.fromEntries(Array.from(f.querySelectorAll('[data-color]'),x=>[x.d
 if(!f.isConnected)return
 
 let i=j<0?logs.length:j;logs[i]=l
-if(await commit({...t,logs},id)){location.hash='#story/'+id+'/'+i+(location.hash.startsWith('#table/')||location.hash.endsWith('/table')?'/table':'')}
+if(await commit({...t,logs},id))location.hash=storyURL(id,i,location.hash.startsWith('#table/')||location.hash.endsWith('/table'))
 }
 function emotes(){return data[0].icons||{'/엄':'./default-emote.svg'}}
 function format(s){
@@ -496,7 +526,9 @@ async function view(k,j,type,only=false){
   }
 }
 async function copyLink(k,j,type){
-let url=location.href.split('#')[0]+'#read/'+k+'/'+j+'/'+type
+const address=record(k,j,type)?.shareSlug
+if(!address)return alert('기록 링크를 찾지 못했어요.')
+const url=location.href.split('#')[0]+'#read/'+address
 try{await navigator.clipboard.writeText(url);alert('기록 링크를 복사했어요.')}catch{prompt('기록 링크',url)}
 }
 
@@ -584,7 +616,11 @@ function passwordForm(){
 function backup(){
 let a=document.createElement('a');a.download='trpg-index-'+today()+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
-onhashchange=()=>{if(+location.hash.split('/')[1]!==active||!/^#(story|table)\//.test(location.hash))guest=-1;scrollTo(0,0);render()}
+onhashchange=()=>{
+  const nextTable=location.hash.startsWith('#table/')?tableFromAddress(location.hash.slice(7)):storyFromHash(location.hash)?.k
+  if(nextTable!==active)guest=-1
+  scrollTo(0,0);render()
+}
 let dirty=false,helpWin=null
 const modal=$('dialog')
 function dismiss(){if(!dirty||confirm('저장하지 않은 내용을 닫을까?')){dirty=false;modal.close();dialogActions.replaceChildren();detail.innerHTML='';closeGuide()}}
