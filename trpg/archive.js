@@ -310,11 +310,35 @@ let icons={...emotes()};if(!confirm('기존 후기에도 명령어만 남게 돼
 delete icons[Object.keys(icons)[i]];if(await commit({...data[0],icons},0))stickers()
 }
 function showLog(root,v){
-let txt=document.createElement('p');txt.className='paper';txt.textContent=v.log||'';root.replaceChildren(txt)
-if(v.html){
-let frame=document.createElement('iframe');frame.setAttribute('sandbox','');frame.referrerPolicy='no-referrer';frame.title='플레이 로그'
-frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src data:; style-src &apos;unsafe-inline&apos;; font-src data:; base-uri &apos;none&apos;; form-action &apos;none&apos;">'+v.html
-root.append(frame)}
+  root.replaceChildren()
+  if(v.log){
+    const text=document.createElement('p')
+    text.className='paper'
+    text.textContent=v.log
+    root.append(text)
+  }
+  if(!v.html&&!v.htmlUrl)return
+  const frame=document.createElement('iframe')
+  frame.setAttribute('sandbox','')
+  frame.referrerPolicy='no-referrer'
+  frame.title='플레이 로그'
+  if(v.htmlUrl){
+    const url=new URL(v.htmlUrl)
+    if(url.protocol!=='https:'||url.username||url.password)return
+    const link=document.createElement('a')
+    link.href=url.href
+    link.target='_blank'
+    link.rel='noopener noreferrer'
+    link.textContent='새 탭에서 열기 ↗'
+    const actions=document.createElement('div')
+    actions.className='actions'
+    actions.append(link)
+    root.append(actions)
+    frame.src=url.href
+  }else{
+    frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src data:; style-src &apos;unsafe-inline&apos;; font-src data:; base-uri &apos;none&apos;; form-action &apos;none&apos;">'+v.html
+  }
+  root.append(frame)
 }
 const logPath = (k,j,i) => `/logs/${k}/${j}/${i}`
 const maxLogFileBytes = 2 * 1024 * 1024
@@ -596,41 +620,61 @@ function editRound(k,j,i=-1){
   return load()
 }
 
+function logAttachmentMode(form){
+  const linked=form.elements.attachmentSource.value==='link'
+  form.querySelector('[data-log-file]').hidden=linked
+  form.elements.file.disabled=linked
+  form.querySelector('[data-log-link]').hidden=!linked
+  form.elements.htmlUrl.disabled=!linked
+}
+
 function roundForm(path,table,marker,body,currentPassword){
+  const linked=Boolean(body.htmlUrl)
+  const hasAttachment=Boolean(body.html||body.htmlUrl)
   popup(`<h2>플레이 로그 ${marker?'수정':'추가'}</h2><form>
 <label>회차 이름<input name="label" maxlength="200" placeholder="예) 2회차 · 등탑" value="${esc(body.label||'')}"></label>
 <label>로그 본문<textarea name="log" maxlength="100000" rows="8">${esc(body.log||'')}</textarea></label>
-<label>HTML 로그<input type="file" name="file" accept=".htm,.html"></label>
-<small>HTML 파일은 최대 2 MB까지 첨부할 수 있어요.</small>
-${body.html?'<label><input type="checkbox" name="remove"> 첨부 삭제</label>':''}
+<label>첨부 방식<select name="attachmentSource" onchange="logAttachmentMode(this.form)">
+<option value="file" ${linked?'':'selected'}>HTML 파일 첨부</option>
+<option value="link" ${linked?'selected':''}>외부 HTML 링크</option>
+</select></label>
+<div data-log-file><label>HTML 로그<input type="file" name="file" accept=".htm,.html"></label>
+<small>HTML 파일은 최대 2 MB까지 첨부할 수 있어요.</small></div>
+<div data-log-link><label>외부 HTML 주소<input type="url" name="htmlUrl" maxlength="2048" value="${esc(body.htmlUrl||'')}" placeholder="https://"></label></div>
+${hasAttachment?'<label><input type="checkbox" name="remove"> 첨부 삭제</label>':''}
 <label>열람 비밀번호<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="${currentPassword?'공란이면 기존 잠금 유지':'선택 · 12자 이상'}"></label>
 ${currentPassword?'<label><input type="checkbox" name="clearLock"> 잠금 해제</label>':''}
 <button class="submit">저장</button></form>`)
   const form=detail.querySelector('form')
+  logAttachmentMode(form)
   form.onsubmit=async event=>{
     event.preventDefault()
     const button=form.querySelector('button[type=submit],button:not([type])')
     if(button.disabled)return
     button.disabled=true
-    try{await saveRound(form,path,table,marker,Boolean(body.html),currentPassword)}
+    try{await saveRound(form,path,table,marker,hasAttachment,currentPassword)}
     finally{button.disabled=false}
   }
 }
 
-async function saveRound(form,path,table,marker,hasPreviousHtml,currentPassword){
-  const {label,log,file,password,remove,clearLock}=Object.fromEntries(new FormData(form))
-  if(file.size>maxLogFileBytes)return alert(apiMessages.log_too_large)
-  const attachmentMode=file.size?'replace':remove?'remove':'keep'
-  if(!log.trim()&&!file.size&&(remove||!hasPreviousHtml))return alert('텍스트나 HTML 로그를 추가해 주세요.')
+async function saveRound(form,path,table,marker,hasAttachment,currentPassword){
+  const {label,log,file,password,remove,clearLock,attachmentSource,htmlUrl}=Object.fromEntries(new FormData(form))
+  const link=htmlUrl?.trim()
+  if(file?.size>maxLogFileBytes)return alert(apiMessages.log_too_large)
+  if(attachmentSource==='link'&&!link&&!remove)return alert(apiMessages.invalid_log_url)
+  const attachmentMode=remove?'remove':link?'link':file?.size?'replace':'keep'
+  if(!log.trim()&&(attachmentMode==='remove'||(attachmentMode==='keep'&&!hasAttachment))){
+    return alert('텍스트나 HTML 로그를 추가해 주세요.')
+  }
   const passwordMode=clearLock?'clear':password?'set':'keep'
   const [credential,currentCredential,htmlGzip]=await Promise.all([
     passwordMode==='set'?passwordCredential(password,path,true):undefined,
     currentPassword?passwordCredential(currentPassword,path):undefined,
-    file.size?compressLogFile(file):undefined,
+    attachmentMode==='replace'?compressLogFile(file):undefined,
   ])
   if(!form.isConnected)return
   return persist(path,{method:'PUT',token:editToken(table),body:{
-    label,log,htmlGzip,attachmentMode,passwordMode,credential,currentCredential,revision:marker?.revision??null,
+    label,log,htmlGzip,htmlUrl:link,attachmentMode,passwordMode,credential,currentCredential,revision:marker?.revision??null,
   }})
 }
 function editReview(k,j){

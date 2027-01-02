@@ -10,6 +10,7 @@ const apiMessages = {
   conflict: '기록이 바뀌었어요. 새로고침한 뒤 다시 시도해 주세요.',
   invalid_data: '입력값이나 글 길이를 확인해 주세요.',
   invalid_attachment: 'HTML 첨부를 처리할 수 없어요. 파일을 다시 선택해 주세요.',
+  invalid_log_url: 'https://로 시작하는 HTML 로그 주소를 입력해 주세요.',
   invalid_url: 'http 또는 https 주소를 입력해 주세요.',
   log_too_large: '플레이로그 HTML 파일은 2 MB까지 첨부할 수 있어요.',
   not_found: '기록을 찾을 수 없어요.',
