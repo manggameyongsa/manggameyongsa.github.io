@@ -10,28 +10,66 @@ let color=['#26465a','#9a6151','#584879','#397579'][(i+2*active)%4]
 return `<svg class="portrait" viewBox="0 0 90 105" aria-hidden="true"><rect width="90" height="105" fill="${color}" opacity=".16"/><circle cx="45" cy="46" r="32" fill="#fff9da"/><path fill="${color}" d="M6 105Q10 80 36 76V65Q19 57 23 33Q28 9 53 17Q70 19 69 41L75 52L68 54Q68 71 53 68V76Q79 80 86 105Z"/><path fill="#fff" d="M13 12l2 7 7 2-7 2-2 7-2-7-7-2 7-2Z"/></svg>`
 }
 function editPC(i=roster.length){
-if(!editing)return
-let pc=roster[i]||[]
-popup(`<h2>PC 프로필</h2><small>이 탁의 모든 방문자에게 공개돼요.</small><form onsubmit="savePC(event,${i})" style="text-align:left;margin-top:18px">
-${['캐릭터 이름','플레이어 이름','직업 / 소속'].map((t,k)=>`<label>${t}<input maxlength="40" value="${esc(pc[k]||'')}" ${k?'':'required'}></label>`).join('')}
-<label>캐릭터 소개<textarea rows="4" maxlength="2000">${esc(pc[3]||'')}</textarea></label>
-${['두상','전신','토큰'].map((s,n)=>imgField(s,pc[n+4])).join('')}<button class=submit>저장</button></form>`)}
+  if(!editing)return
+  const [name,playerName,role,bio,head,full,token]=roster[i]||[]
+  const {gender,height}=state.pcDetails?.[i]||{}
+  popup(`<h2>PC 시트 ${roster[i]?'수정':'추가'}</h2><small>이 탁의 모든 방문자에게 공개돼요.</small>
+<form class="pc-sheet-form" onsubmit="savePC(event,${i})">
+  <label>이름<input name="character" maxlength="40" required value="${esc(name||'')}"></label>
+  <fieldset><legend>캐릭터 정보</legend><div class="pc-sheet-fields">
+    <label>플레이어 이름<input name="player" maxlength="40" value="${esc(playerName||'')}"></label>
+    <label>성별<input name="gender" maxlength="40" value="${esc(gender||'')}"></label>
+    <label>키<input name="height" maxlength="40" value="${esc(height||'')}"></label>
+    <label>직업·소속<input name="role" maxlength="40" value="${esc(role||'')}"></label>
+  </div></fieldset>
+  <label>추가 정보<textarea name="bio" rows="5" maxlength="2000">${esc(bio||'')}</textarea></label>
+  ${imgField('두상',head)}${imgField('전신',full)}${imgField('토큰',token)}
+  <button class="submit">저장</button>
+</form>`)
+}
 async function picture(file,old){
 if(!file?.size)return old||''
 if(!/^image\/(gif|jpeg|png|webp|avif)$/i.test(file.type))throw Error('PNG, JPEG, WebP, AVIF, GIF 이미지를 선택해 줘.')
 return new Promise((ok,no)=>{let r=new FileReader;r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)})
 }
 async function savePC(e,i){
-e.preventDefault()
-let f=e.target,pc=Array.from(f.elements).slice(0,4).map(x=>x.value.trim())
-if(!pc[0])return
-for(let n=0;n<3;n++)pc.push(await getImage(f.querySelectorAll('.media')[n],roster[i]?.[4+n]))
-if(!f.isConnected)return
-let pcs=roster.slice();pcs[i]=pc;if(await commit({...state,pcs}))showPC(i)
+  e.preventDefault()
+  const form=e.target
+  const fields=new FormData(form)
+  const read=name=>fields.get(name).trim()
+  const pc=[read('character'),read('player'),read('role'),read('bio')]
+  if(!pc[0])return
+  const images=form.querySelectorAll('.media')
+  for(let n=0;n<images.length;n++)pc.push(await getImage(images[n],roster[i]?.[4+n]))
+  if(!form.isConnected)return
+  const pcs=roster.slice(),pcDetails=(state.pcDetails||[]).slice()
+  pcs[i]=pc
+  pcDetails[i]={gender:read('gender'),height:read('height')}
+  if(await commit({...state,pcs,pcDetails}))showPC(i)
 }
 function showPC(i){
-let [name,pl,role,bio,...pics]=roster[i].map(esc)
-popup(`<h2>${name}</h2><p>PL · ${pl}　${role}</p><div class=pics>${pics.map((p,n)=>p?`<figure><img src="${p}" alt=""><figcaption>${['두상','전신','토큰'][n]}</figcaption></figure>`:'').join('')}</div><p class=paper>${bio}</p>${editing?`<button class=submit onclick="editPC(${i})">프로필 수정</button>`:''}`)}
+  const [name,playerName,role,bio,head,full,token]=roster[i]
+  const {gender,height}=state.pcDetails?.[i]||{}
+  const info=[['플레이어 이름',playerName],['성별',gender],['키',height],['직업·소속',role]]
+  const art=(src,label)=>src?`<img src="${esc(src)}" referrerpolicy="no-referrer" alt="${label}">`:`<span>${label}</span>`
+  popup(`<div class="pc-sheet">
+  <div class="pc-sheet-profile">
+    <div class="pc-sheet-summary">
+      <div class="pc-sheet-panel pc-sheet-head">${art(head,'두상')}</div>
+      <div class="pc-sheet-panel pc-sheet-name"><h2>${esc(name)}</h2></div>
+      <div class="pc-sheet-panel pc-sheet-information">
+        <h3>캐릭터 정보</h3>
+        <dl>${info.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'—')}</dd></div>`).join('')}</dl>
+      </div>
+    </div>
+    <div class="pc-sheet-panel pc-sheet-bio"><h3>추가 정보</h3><p class="paper">${esc(bio||'')}</p></div>
+  </div>
+  <div class="pc-sheet-panel pc-sheet-full">
+    ${art(full,'전신')}
+    <div class="pc-sheet-panel pc-sheet-token">${art(token,'토큰')}</div>
+  </div>
+</div>${editing?`<button class="submit pc-sheet-edit" onclick="editPC(${i})">프로필 수정</button>`:''}`)
+}
 let data,state,editing=false,adminSession,editorSession,saving=false
 let admin=false
 const today=()=>new Date(Date.now()+32400000).toISOString().slice(0,10)
@@ -127,16 +165,30 @@ let t=data[id]
 return `<div class=banner>${scenery(id-1,t.pic,false)}<small>${t.rule?`<i class=member-dot style="--rule-tone:${ruleTone(t.rule)}"></i>`:""}${esc(t.rule)}</small><div><strong>${esc(t.name)} ${full?'':'↗'}</strong>${full?'<p>'+esc(t.desc)+'</p>':''}</div></div>`
 }
 function links(k,j,type){
-let l=record(k,j,type),label=type==='review'?'후기':(l.locked?'🔒 로그':'로그')
+let l=record(k,j,type),label=type.startsWith('review')?'후기':(l.locked?'🔒 로그':'로그')
 return `<button onclick="view(${k},${j},'${type}')">${label} ↗</button><button title="${label} 링크 복사" onclick="copyLink(${k},${j},'${type}')">⧉ 링크 복사</button>`
+}
+const reviewType=i=>i?'review'+i:'review'
+const reviewWriter=item=>item.writer||'작성자 미표기'
+function reviewsFor(story){
+  return story.reviews??(story.review?[{body:story.review,writer:story.writer,spoiler:story.spoiler}]:[])
+}
+function reviewRows(k,j,{showStory=false,editable=false,showContext=false}={}){
+  const story=data[k].logs[j]
+  return reviewsFor(story).map((item,i)=>!item||item.deleted?'':`<div class="row4 review-row">
+    <div class="review-byline">${showStory?`<b><a href="${storyURL(k,j)}">${esc(story.title)}</a></b>`:''}
+    ${showContext?`<small>${[story.date,data[k].name].filter(Boolean).map(esc).join(' · ')}</small>`:''}
+    <span>${esc(reviewWriter(item))}</span></div>
+    <div class="actions">${links(k,j,reviewType(i))}${editable?`<button onclick="editReview(${k},${j},${i})">후기 수정</button>`:''}</div>
+  </div>`).join('')
 }
 let guest=-1,player='',pos=0,filter4=''
 const storyURL=(k,j)=>'#story/'+k+'/'+j+(active?'/table':'')
 function artNo(k,j){return k===0&&j===1?5:([1,0,2][k]??k)+(k===2?2:3)*j}
 function entries(id=0,reviews=false){
-return lineup().filter(({k,l})=>!id||k===id&&(!reviews||l.review)).map(({k,j,l})=>{
+return lineup().filter(({k})=>!id||k===id).map(({k,j,l})=>{
 let t=data[k],info=[l.rule||t.rule,k?t.name:'단발'].filter(Boolean).map(esc).join(' · '),title=esc(l.title),url=storyURL(k,j)
-if(reviews)return `<div class=row4><b><a href="${url}">${title}</a></b>${links(k,j,'review')}</div>`
+if(reviews)return reviewRows(k,j,{showStory:true,editable:editing})
 if(id)return `<button style="${theme(l)}" class=banner onclick="location.hash='${url}'">${scenery(artNo(k,j),l.pic)}<small>${info}　${esc(l.date)}</small><strong>${title} ↗</strong></button>`
 return `<button style="--rule-tone:${ruleTone(l.rule??t.rule)};${theme(l)}" class=stamp data-table="${k}" onclick="location.hash='${url}'"><span class=print>${scenery(artNo(k,j),l.pic,false)}</span><strong>${title}</strong><span>${info}<b>${esc(l.date.slice(5).replace('-','.'))}</b></span></button>`
 }).join('')||'<p>등록된 기록이 없어요.</p>'
@@ -165,9 +217,10 @@ function story(k,j){
 let t=data[k],l=t.logs[j],back=location.hash.endsWith('/table')&&k?'#table/'+k:'#sessions'
 let fields=[['룰',l.rule??t.rule],['플레이 날짜',l.date],['GM',l.gm],['PL',l.pl],['PC',l.pc],['고정탁',k?t.name:''],['작성자',l.author]].filter(a=>a[1])
 let episodes=[l.round,...l.more||[]].map((v,i)=>hasLog(v)?`<div class=row4><b>${esc(v.label||i+1+'회차')}</b>${links(k,j,i?'log'+i:'log')}${editButtons(k,j,i)}</div>`:'').join('')
+const reviews=reviewRows(k,j,{editable:editing})
 document.title=l.title;document.body.style.cssText=theme(l);document.body.classList.add('reading')
 page.innerHTML=`<div class=story style="${theme(l)}"><div class=bar><a href="${back}">← ${back==='#sessions'?'전체 세션':'고정탁'}</a>${editing?`<button onclick="editLog(${k},${j})">게시글 수정 ↗</button>`:''}</div><h1>${esc(l.title)}</h1>${l.pic?'<img class=lead src="'+esc(l.pic)+'" alt="">':''}${fields.length?'<dl>'+fields.map(([n,v])=>'<dt>'+n+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>':''}${l.intro?'<p class=paper>'+format(l.intro)+'</p>':''}${episodes||editing?`<section><h2>플레이 로그</h2>${editing?`<button onclick="editRound(${k},${j})">＋ 회차 추가</button>`:''}</section>${episodes}`:''}
-${l.review||editing?`<div class=row4><b>세션 후기</b>${l.review?links(k,j,'review'):''}${editing?`<button onclick="editReview(${k},${j})">${l.review?'후기 수정':'＋ 후기 작성'}</button>`:''}</div>`:''}${(l.blocks||[]).map(b=>b.url?`<p><a href="${esc(b.url)}" rel="noopener noreferrer" target=_blank>${esc(b.text||b.url)} ↗</a></p>`:'<p class=paper>'+format(b.text)+'</p>').join('')}</div>`
+${reviews||editing?`<section><h2>세션 후기</h2>${editing?`<button onclick="editReview(${k},${j})">＋ 후기 작성</button>`:''}</section>${reviews}`:''}${(l.blocks||[]).map(b=>b.url?`<p><a href="${esc(b.url)}" rel="noopener noreferrer" target=_blank>${esc(b.text||b.url)} ↗</a></p>`:'<p class=paper>'+format(b.text)+'</p>').join('')}</div>`
 }
 function extraBlock(b){
 return `<div class=block4>${b.url!==undefined?`<input type=url required pattern="https?://.+" placeholder="https://" value="${esc(b.url)}"><input placeholder="링크 이름" value="${esc(b.text||'')}">`:`<textarea rows=4 placeholder="추가 글">${esc(b.text||'')}</textarea>`}<button type=button onclick="dirty=true;this.parentNode.remove()">삭제</button></div>`
@@ -176,7 +229,10 @@ function addPart(kind,obj){dirty=true;$('#parts').insertAdjacentHTML('beforeend'
 
 function record(k,j,type){
 const item=data[k].logs[j]
-if(type==='review')return item
+if(type.startsWith('review')){
+  const entry=reviewsFor(item)[Number(type.slice(6))]
+  return entry?.deleted?null:entry
+}
 const round=Number(type.slice(3))
 return round ? item.more?.[round-1] : item.round
 }
@@ -203,7 +259,8 @@ let item=lineup()[currentChannel]
 if(item)location.hash=storyURL(item.k,item.j)
 }
 function reviewIndex(){
-popup('<h2>Stories　·　세션 후기</h2>'+lineup().filter(x=>x.l.review).map(({k,j,l})=>`<div class="reviewrow bar"><div><small>${esc(l.date)} · ${esc(data[k].name)}</small><br><b>${esc(l.title)}</b></div><div class=actions>${links(k,j,'review')}</div></div>`).join(''))
+const rows=lineup().map(({k,j})=>reviewRows(k,j,{showStory:true,showContext:true})).join('')
+popup('<h2>Stories　·　세션 후기</h2>'+(rows||'<p>등록된 후기가 없어요.</p>'))
 }
 function render(){
 if(!data)return
@@ -214,7 +271,9 @@ admin=Boolean(validSession(adminSession))
 if(location.hash.startsWith('#read/')){
 let [,k,j,type]=location.hash.slice(1).split('/')
 document.body.className='';document.body.style.cssText='';active=0;editing=false
-if(!/^\d+$/.test(k)||!/^\d+$/.test(j)||!data[+k]?.logs[+j]||! /^(log(?:[1-9][0-9]*)?|review)$/.test(type)||(type==='review'?!data[+k].logs[+j].review:!hasLog(record(+k,+j,type)))){page.textContent='기록을 찾지 못했어요.';return}
+const exists=/^\d+$/.test(k)&&/^\d+$/.test(j)&&data[+k]?.logs[+j]&&/^(log|review)(?:[1-9][0-9]*)?$/.test(type)
+const item=exists?record(+k,+j,type):null
+if(!item||(!type.startsWith('review')&&!hasLog(item))){page.textContent='기록을 찾지 못했어요.';return}
 page.innerHTML='<div class=only></div>';view(+k,+j,type,true);return
 }
 let id=Number(location.hash.split('/')[1])
@@ -250,10 +309,10 @@ page.innerHTML=`<div class=top>${admin?'<a href="#home">← 고정탁 목록</a>
 <div class=roster>${roster.map(([n,p,r],i)=>`<button class=pc onclick="showPC(${i})">${portrait(i)}<span><b>${esc(n)}</b><small>PL · ${esc(p)}</small></span></button>`).join('')||'아직 PC가 없어요.'}</div></div></div>
 <div class=stats>이야기 ${state.logs.length}편　 /　 플레이 로그 ${state.logs.reduce((sum,l)=>sum+[l.round,...l.more||[]].filter(hasLog).length,0)}회　${editing&&!admin?esc(player||'참여자')+' · 편집 중':''}</div>
 <section><h2>플레이 로그</h2>${editing?'<button onclick="editLog(active)">＋ 기록 쓰기</button>':''}</section><div class=posters>${entries(active)}</div>
-<section><h2>후기</h2>${editing?'<button onclick="chooseReview()">후기 작성 · 수정</button>':''}</section>${entries(active,true)}`
+<section><h2>후기</h2>${editing?'<button onclick="chooseReview()">＋ 후기 작성</button>':''}</section>${entries(active,true)}`
 }
 function jump(id){$('#'+id).scrollIntoView({behavior:'smooth'})}
-function chooseReview(){popup('<h2>후기 쓸 세션 선택</h2>'+state.logs.map((l,j)=>`<button class=row4 onclick="editReview(${active},${j})">${esc(l.title)} ${l.review?'· 수정':''}</button>`).join('')+'<button class=submit onclick="editLog(active)">새 시나리오</button>')}
+function chooseReview(){popup('<h2>후기 쓸 세션 선택</h2>'+state.logs.map((l,j)=>`<button class=row4 onclick="editReview(${active},${j})">${esc(l.title)}</button>`).join('')+'<button class=submit onclick="editLog(active)">새 시나리오</button>')}
 
 window.addEventListener('unhandledrejection',e=>{e.preventDefault();alert(e.reason?.message||'처리하지 못했어요.')})
 function options(id){return data.map((t,k)=>`<option value="${k}" ${k===id?'selected':''}>${esc(t.name)}</option>`).join('')}
@@ -389,7 +448,8 @@ async function decompressLogFile(encoded){
 }
 
 async function readLog(path,password) {
-  const entry=password === undefined ? await trpgApi(path)
+  const token=validSession(adminSession)?adminSession.token:undefined
+  const entry=password === undefined ? await trpgApi(path,{token})
     : await trpgApi(path+'/unlock', {method:'POST',body:{credential:await passwordCredential(password,path),remember:true}})
   if(entry.htmlGzip)entry.html=await decompressLogFile(entry.htmlGzip)
   return entry
@@ -407,13 +467,14 @@ async function view(k,j,type,only=false){
   }
   const root=only?$('.only'):$('#reader')
   const story=data[k].logs[j]
-  const review=type==='review'
+  const review=type.startsWith('review')
   const marker=record(k,j,type)
   const round=review?0:Number(type.slice(3))
-  root.innerHTML=`<small>${review?'REVIEW':'PLAY LOG'}　/　${esc(story.date)}　${esc((review?story.writer:'')||story.author||'')}</small><h2>${esc(story.title)}</h2>${!review&&marker.label?'<p>'+esc(marker.label)+'</p>':''}<div class="reading-body"></div>`
+  root.innerHTML=`<small>${review?'REVIEW':'PLAY LOG'}　/　${esc(story.date)}　${esc(review?reviewWriter(marker):story.author||'')}</small><h2>${esc(story.title)}</h2>${!review&&marker.label?'<p>'+esc(marker.label)+'</p>':''}<div class="reading-body"></div>`
   const body=root.lastElementChild
   if(review){
-    const html='<div class="paper">'+format(story.review)+'</div>'
+    const html=(marker.body?'<div class="paper">'+format(marker.body)+'</div>':'')+
+      (marker.url?`<p><a class="review-source" href="${esc(marker.url)}" target="_blank" rel="noopener noreferrer">외부 후기 열기 ↗</a></p>`:'')
     body.innerHTML=story.spoiler?'<details><summary>스포일러 포함 · 후기 펼치기</summary>'+html+'</details>':html
     return
   }
@@ -638,7 +699,7 @@ function deleteRound(k,j,i){
       revision:marker.revision,currentCredential:password?await passwordCredential(password,path):undefined,
     },
   })
-  if(marker.locked)return askPassword('보호 로그 삭제','기존 로그 비밀번호','삭제',remove)
+  if(marker.locked&&!validSession(adminSession))return askPassword('보호 로그 삭제','기존 로그 비밀번호','삭제',remove)
   return remove()
 }
 
@@ -715,15 +776,33 @@ async function saveRound(form,path,table,marker,hasAttachment,currentPassword){
     label,log,htmlGzip,htmlUrl:link,attachmentMode,passwordMode,credential,currentCredential,revision:marker?.revision??null,
   }})
 }
-function editReview(k,j){
-if(!editing)return
-let l=data[k].logs[j]
-popup(`<h2>세션 후기</h2><form onsubmit="event.preventDefault();saveReview(this,${k},${j})"><label>작성자<input name=writer value="${esc(l.writer||player||l.author||'')}"></label><button type=button onclick="guide()">꾸밈 문법 · 이모티콘 ↗</button><div id=localGuide hidden></div><textarea id=reviewText name=review rows=12 required>${esc(l.review||'')}</textarea><label><input name=spoiler type=checkbox ${l.spoiler?'checked':''}> 스포일러 접기</label><div class=bar><button class=submit>후기 저장</button>${l.review?`<button type=button onclick="if(confirm('후기를 삭제할까?'))changeStory(${k},${j},{...data[${k}].logs[${j}],review:''})">후기 삭제</button>`:''}</div></form>`)
+function editReview(k,j,i=-1){
+if(!editing||k!==active)return
+const item=i<0?{}:record(k,j,reviewType(i))
+if(!item)return
+popup(`<h2>세션 후기 ${i<0?'작성':'수정'}</h2><form onsubmit="event.preventDefault();saveReview(this,${k},${j},${i})">
+<label>후기 작성자<input name="writer" required maxlength="200" value="${esc(item.writer||(i<0?player:''))}"></label>
+<label>외부 후기 링크<input name="url" type="url" maxlength="2048" placeholder="https://" value="${esc(item.url||'')}"></label>
+<button type="button" onclick="guide()">꾸밈 문법 · 이모티콘 ↗</button><div id="localGuide" hidden></div>
+<label>후기 본문<textarea id="reviewText" name="body" rows="10" maxlength="40000">${esc(item.body||'')}</textarea></label>
+<label><input name="spoiler" type="checkbox" ${item.spoiler?'checked':''}> 스포일러 접기</label>
+<div class="bar"><button class="submit">후기 저장</button>${i>=0?`<button type="button" onclick="deleteReview(${k},${j},${i})">후기 삭제</button>`:''}</div></form>`)
 }
-function saveReview(f,k,j){
-let {writer,review,spoiler}=Object.fromEntries(new FormData(f))
-if(!review.trim())return alert('후기를 입력해 줘.')
-return changeStory(k,j,{...data[k].logs[j],writer,review,spoiler})
+function saveReview(form,k,j,i){
+  const {writer,body,url,spoiler}=Object.fromEntries(new FormData(form))
+  if(!writer.trim())return alert('후기 작성자를 입력해 주세요.')
+  if(!body.trim()&&!url.trim())return alert('후기 본문이나 외부 링크를 입력해 주세요.')
+  const story=data[k].logs[j]
+  const reviews=reviewsFor(story).slice()
+  reviews[i<0?reviews.length:i]={writer:writer.trim(),body,url:url.trim(),spoiler:Boolean(spoiler)}
+  return changeStory(k,j,{...story,reviews})
+}
+function deleteReview(k,j,i){
+  if(!editing||k!==active||!confirm('이 후기를 삭제할까요?'))return
+  const story=data[k].logs[j]
+  const reviews=reviewsFor(story).slice()
+  reviews[i]={deleted:true}
+  return changeStory(k,j,{...story,reviews})
 }
 function guide(){
 let area=$('#reviewText'),local=$('#localGuide'),items=['제목1','제목2','강조',...Object.keys(emotes())]

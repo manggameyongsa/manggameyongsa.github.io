@@ -283,3 +283,37 @@ dialog::backdrop{background:var(--tone-110)}
 .dialog-toolbar button,.dialog-toolbar a{display:inline-flex;align-items:center;min-height:32px;white-space:nowrap}
 .dialog-toolbar button:hover,.dialog-toolbar a:hover{text-decoration:underline}
 @media(max-width:360px){.dialog-toolbar{font-size:13px}}
+
+.review-byline{display:grid;gap:2px;min-width:0}
+.review-byline span{color:var(--ink)}
+.review-row .actions{margin-top:0}
+.review-source{text-decoration:underline;text-underline-offset:3px}
+
+dialog:has(.pc-sheet){width:min(92vw,860px)}
+.pc-sheet{display:grid;grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);gap:8px}
+.pc-sheet-profile{display:grid;grid-template-rows:auto minmax(160px,1fr);gap:8px;min-width:0}
+.pc-sheet-summary{display:grid;grid-template-columns:minmax(72px,.58fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:6px}
+.pc-sheet-panel{min-width:0;border:1px solid var(--border);background:var(--paper)}
+.pc-sheet-head{grid-row:span 2;min-height:132px}
+.pc-sheet-head,.pc-sheet-token,.pc-sheet-full{position:relative;display:grid;place-items:center;background:var(--tone-103)}
+.pc-sheet-head img,.pc-sheet-full>img,.pc-sheet-token img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.pc-sheet-name,.pc-sheet-information,.pc-sheet-bio{padding:12px 14px}
+.pc-sheet-name{display:flex;align-items:center}
+.pc-sheet-name h2{font-size:clamp(23px,3.4vw,39px);line-height:1.15}
+.pc-sheet h3{font-size:13px;margin:0 0 5px}
+.pc-sheet-information dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:0}
+.pc-sheet-information dt{font-size:11px;color:var(--muted)}
+.pc-sheet-information dd{font-size:13px;line-height:1.4;color:var(--ink);margin:0}
+.pc-sheet-bio .paper{margin:0}
+.pc-sheet-full{min-height:400px}
+.pc-sheet-token{position:absolute;left:-1px;bottom:-1px;width:43%;max-width:124px;aspect-ratio:1;background:var(--paper)}
+.pc-sheet-edit{margin-top:14px}
+.pc-sheet-form{text-align:left;margin-top:12px}
+.pc-sheet-form>fieldset:not(.media){border:1px solid var(--border);border-radius:9px;padding:0 12px;min-width:0}
+.pc-sheet-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+@media(max-width:600px){
+  .pc-sheet{grid-template-columns:1fr}
+  .pc-sheet-profile{grid-template-rows:auto minmax(95px,1fr)}
+  .pc-sheet-full{min-height:280px}
+  .pc-sheet-name,.pc-sheet-information,.pc-sheet-bio{padding:10px}
+}
