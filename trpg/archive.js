@@ -510,8 +510,8 @@ function passwordForm(){
   if(!admin)return
   const table=active
   const path='/tables/'+table
-  askPassword('탁 편집 비밀번호 설정','새 편집 비밀번호 (12자 이상)','저장',async password=>
-    persist(path+'/password',{method:'PUT',token:editToken(table),body:{credential:await passwordCredential(password,path,true)}}),12)
+  askPassword('탁 편집 비밀번호 설정',`새 편집 비밀번호 (${minSharedPasswordLength}자 이상)`,'저장',async password=>
+    persist(path+'/password',{method:'PUT',token:editToken(table),body:{credential:await passwordCredential(password,path,true)}}),minSharedPasswordLength)
   if(state.shared){
     const clear=document.createElement('button')
     clear.type='button'
@@ -680,7 +680,7 @@ function roundForm(path,table,marker,body,currentPassword){
 <small>HTML 파일은 최대 2 MB까지 첨부할 수 있어요.</small></div>
 <div data-log-link><label>외부 HTML 주소<input type="url" name="htmlUrl" maxlength="2048" value="${esc(body.htmlUrl||'')}" placeholder="https://"></label></div>
 ${hasAttachment?'<label><input type="checkbox" name="remove"> 첨부 삭제</label>':''}
-<label>열람 비밀번호<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="${currentPassword?'공란이면 기존 잠금 유지':'선택 · 12자 이상'}"></label>
+<label>열람 비밀번호<input type="password" name="password" autocomplete="new-password" minlength="${minSharedPasswordLength}" maxlength="128" placeholder="${currentPassword?'공란이면 기존 잠금 유지':'선택 · '+minSharedPasswordLength+'자 이상'}"></label>
 ${currentPassword?'<label><input type="checkbox" name="clearLock"> 잠금 해제</label>':''}
 <button class="submit">저장</button></form>`)
   const form=detail.querySelector('form')

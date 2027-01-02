@@ -2,6 +2,7 @@ const localArchive = ['localhost', '127.0.0.1'].includes(location.hostname)
 const archiveApi = localArchive
   ? `http://${location.hostname}:8787`
   : document.querySelector('meta[name="trpg-api"]').content.trim()
+const minSharedPasswordLength = 6
 
 const apiMessages = {
   auth_required: '로그인이 필요해요. 편집을 계속하려면 다시 로그인해 주세요.',
@@ -14,7 +15,7 @@ const apiMessages = {
   invalid_url: 'http 또는 https 주소를 입력해 주세요.',
   log_too_large: '플레이로그 HTML 파일은 2 MB까지 첨부할 수 있어요.',
   not_found: '기록을 찾을 수 없어요.',
-  password_length: '새 비밀번호는 12자 이상 128자 이하로 입력해 주세요.',
+  password_length: `새 비밀번호는 ${minSharedPasswordLength}자 이상 128자 이하로 입력해 주세요.`,
   invalid_password: '비밀번호를 입력해 주세요.',
   password_required: '로그를 열려면 비밀번호가 필요해요.',
   too_large: '저장할 내용이 너무 커요. 이미지 크기를 줄이거나 외부 이미지 링크를 사용해 주세요.',
@@ -24,7 +25,7 @@ const apiMessages = {
 
 // The Worker validates the scoped credential. The browser does the expensive derivation.
 async function passwordCredential(password, scope, creating = false) {
-  if (!password.trim() || password.length > 128 || (creating && password.length < 12)) {
+  if (!password.trim() || password.length > 128 || (creating && password.length < minSharedPasswordLength)) {
     throw new Error(creating ? apiMessages.password_length : apiMessages.invalid_password)
   }
   const encoder = new TextEncoder()
