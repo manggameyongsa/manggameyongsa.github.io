@@ -296,7 +296,7 @@ dialog:has(.pc-sheet){width:min(92vw,860px)}
 .pc-sheet-panel{min-width:0;border:1px solid var(--border);background:var(--paper)}
 .pc-sheet-head{grid-row:span 2;min-height:132px}
 .pc-sheet-head,.pc-sheet-token,.pc-sheet-full{position:relative;display:grid;place-items:center;background:var(--tone-103)}
-.pc-sheet-head img,.pc-sheet-full>img,.pc-sheet-token img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.pc-sheet-head img,.pc-sheet-full>img,.pc-sheet-token img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
 .pc-sheet-name,.pc-sheet-information,.pc-sheet-bio{padding:12px 14px}
 .pc-sheet-name{display:flex;align-items:center}
 .pc-sheet-name h2{font-size:clamp(23px,3.4vw,39px);line-height:1.15}
