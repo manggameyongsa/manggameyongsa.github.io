@@ -217,7 +217,7 @@ if(!active){
 page.innerHTML=`<div class=top><span class=logo>𝕽</span><button onclick="jump('sessions')">[ 전체 세션 ]</button><button onclick="jump('tables')">[ 고정탁 ]</button><button onclick="stickers()">[ 이모티콘 ]</button>${admin?'<button onclick="manageRules()">[ 룰 관리 ]</button>':''}<button class=submit onclick="editLog(0)">기록 쓰기 ↗</button></div>
 <div class=intro3>
 <h1 class=wordmark>After <i>the</i> Roll<svg class=mark aria-hidden="true" viewBox="0 0 120 120" fill="none" stroke="#f6c528" stroke-linejoin="round" stroke-linecap="round"><filter id="crayon"><feTurbulence baseFrequency=".2" numOctaves="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter><g filter="url(#crayon)" stroke-width="5"><path d="M21 30L64 10 104 36 98 87 50 109 11 78Z M21 30L56 57 104 36M56 57L50 109"/><path stroke-width="9" d="M60 32l1 1M27 53l1 1M39 82l1 1M90 54l1 1M77 71l1 1M65 87l1 1"/></g></svg></h1>
-<div class=subline><p>주사위를 굴리고, 함께 만든<br>이야기를 기록합니다.<br>용구의 TRPG 서재</p><em>Archive</em></div>
+<div class=subline><em>Archive</em></div>
 <div class=remote>
 <button class=shortcut onclick="jump('sessions')"><sup>A</sup>Sessions</button><i></i>
 <div class=tv>
