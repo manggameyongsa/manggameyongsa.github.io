@@ -277,3 +277,9 @@ body.reading{background:var(--post-bg);color:var(--post-accent)}.story h1,.story
 .room .members .pc{width:100%}
 .room .posters .banner:before{background:linear-gradient(var(--tone-108),transparent 40%,var(--tone-109))}
 dialog::backdrop{background:var(--tone-110)}
+
+.dialog-toolbar,.dialog-actions{display:flex;align-items:center;justify-content:flex-end;gap:clamp(8px,2.5vw,16px)}
+.dialog-actions:empty{display:none}
+.dialog-toolbar button,.dialog-toolbar a{display:inline-flex;align-items:center;min-height:32px;white-space:nowrap}
+.dialog-toolbar button:hover,.dialog-toolbar a:hover{text-decoration:underline}
+@media(max-width:360px){.dialog-toolbar{font-size:13px}}

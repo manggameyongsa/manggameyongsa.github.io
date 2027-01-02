@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s),page=$('#page'),detail=$('#detail')
-function popup(html){dirty=false;closeGuide();detail.innerHTML=html;document.querySelector("dialog").scrollTop=0;$('dialog').showModal()}
+const dialogActions=$('#dialog-actions')
+function popup(html){dirty=false;closeGuide();dialogActions.replaceChildren();detail.innerHTML=html;document.querySelector("dialog").scrollTop=0;$('dialog').showModal()}
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 let active,roster
 function portrait(i){
@@ -207,6 +208,7 @@ popup('<h2>Stories　·　세션 후기</h2>'+lineup().filter(x=>x.l.review).map
 function render(){
 if(!data)return
 $('dialog').close()
+dialogActions.replaceChildren()
 detail.innerHTML=''
 admin=Boolean(validSession(adminSession))
 if(location.hash.startsWith('#read/')){
@@ -321,7 +323,7 @@ async function eraseIcon(i){
 let icons={...emotes()};if(!confirm('기존 후기에도 명령어만 남게 돼. 삭제할까?'))return
 delete icons[Object.keys(icons)[i]];if(await commit({...data[0],icons},0))stickers()
 }
-function showLog(root,v){
+function showLog(root,v,toolbar){
   root.replaceChildren()
   if(v.log){
     const text=document.createElement('p')
@@ -342,10 +344,14 @@ function showLog(root,v){
     link.target='_blank'
     link.rel='noopener noreferrer'
     link.textContent='새 탭에서 열기 ↗'
-    const actions=document.createElement('div')
-    actions.className='actions'
-    actions.append(link)
-    root.append(actions)
+    if(toolbar){
+      toolbar.prepend(link)
+    }else{
+      const actions=document.createElement('div')
+      actions.className='actions'
+      actions.append(link)
+      root.append(actions)
+    }
     frame.src=url.href
   }else{
     frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src data:; style-src &apos;unsafe-inline&apos;; font-src data:; base-uri &apos;none&apos;; form-action &apos;none&apos;">'+v.html
@@ -390,14 +396,21 @@ async function readLog(path,password) {
 }
 
 async function view(k,j,type,only=false){
-  if(!only)popup('<div id="reader"></div><section><button id="copy">링크 복사</button></section>')
+  const toolbar=only?null:dialogActions
+  if(toolbar){
+    popup('<div id="reader"></div>')
+    const copy=document.createElement('button')
+    copy.type='button'
+    copy.textContent='링크 복사'
+    copy.onclick=()=>copyLink(k,j,type)
+    toolbar.append(copy)
+  }
   const root=only?$('.only'):$('#reader')
   const story=data[k].logs[j]
   const review=type==='review'
   const marker=record(k,j,type)
   const round=review?0:Number(type.slice(3))
   root.innerHTML=`<small>${review?'REVIEW':'PLAY LOG'}　/　${esc(story.date)}　${esc((review?story.writer:'')||story.author||'')}</small><h2>${esc(story.title)}</h2>${!review&&marker.label?'<p>'+esc(marker.label)+'</p>':''}<div class="reading-body"></div>`
-  if(!only)$('#copy').onclick=()=>copyLink(k,j,type)
   const body=root.lastElementChild
   if(review){
     const html='<div class="paper">'+format(story.review)+'</div>'
@@ -407,7 +420,7 @@ async function view(k,j,type,only=false){
   const path=logPath(k,j,round)
   try {
     const content=await readLog(path)
-    if(body.isConnected)showLog(body,content)
+    if(body.isConnected)showLog(body,content,toolbar)
     return
   } catch(error){
     if(!body.isConnected)return
@@ -418,7 +431,7 @@ async function view(k,j,type,only=false){
     event.preventDefault()
     submitPassword(event.target,async password=>{
       const content=await readLog(path,password)
-      if(body.isConnected)showLog(body,content)
+      if(body.isConnected)showLog(body,content,toolbar)
     })
   }
 }
@@ -514,11 +527,12 @@ let a=document.createElement('a');a.download='trpg-index-'+today()+'.json';a.hre
 onhashchange=()=>{if(+location.hash.split('/')[1]!==active||!/^#(story|table)\//.test(location.hash))guest=-1;scrollTo(0,0);render()}
 let dirty=false,helpWin=null
 const modal=$('dialog')
-function dismiss(){if(!dirty||confirm('저장하지 않은 내용을 닫을까?')){dirty=false;modal.close();detail.innerHTML='';closeGuide()}}
+function dismiss(){if(!dirty||confirm('저장하지 않은 내용을 닫을까?')){dirty=false;modal.close();dialogActions.replaceChildren();detail.innerHTML='';closeGuide()}}
 function closeGuide(){if(helpWin&&!helpWin.closed)helpWin.close();helpWin=null}
 modal.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
-modal.addEventListener('input',()=>dirty=true)
-modal.addEventListener('change',()=>dirty=true)
+function markDialogDirty(event){if(!event.target.closest('#reader'))dirty=true}
+modal.addEventListener('input',markDialogDirty)
+modal.addEventListener('change',markDialogDirty)
 modal.addEventListener('click',e=>{if(e.target===modal){let b=modal.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dismiss()}})
 const sizeTxt=n=>n<1024?n+' B':(n/1024).toFixed(1)+' KB'
 const maxImageBytes=130_000

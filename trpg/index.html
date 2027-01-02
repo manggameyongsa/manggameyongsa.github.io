@@ -6,14 +6,17 @@
   <meta name="trpg-api" content="https://mulgyeol-trpg-api.medioactive.workers.dev">
   <meta name="referrer" content="no-referrer">
   <title>용구 기록</title>
-  <link rel="stylesheet" href="./archive.css">
+  <link rel="stylesheet" href="./archive.css?v=5">
   <script src="./api.js?v=4" defer></script>
-  <script src="./archive.js?v=4" defer></script>
+  <script src="./archive.js?v=5" defer></script>
 </head>
 <body>
   <main><article id="page">기록 불러오는 중…</article></main>
   <dialog>
-    <form method="dialog" onsubmit="event.preventDefault();dismiss()"><button>닫기 ×</button></form>
+    <form class="dialog-toolbar" method="dialog" onsubmit="event.preventDefault();dismiss()">
+      <div id="dialog-actions" class="dialog-actions"></div>
+      <button>닫기 ×</button>
+    </form>
     <div id="detail"></div>
   </dialog>
 </body>
