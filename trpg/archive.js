@@ -3,6 +3,7 @@ const dialogActions=$('#dialog-actions')
 function popup(html){dirty=false;closeGuide();dialogActions.replaceChildren();detail.innerHTML=html;document.querySelector("dialog").scrollTop=0;$('dialog').showModal()}
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 let active,roster
+const pcColor=value=>/^#[0-9a-f]{6}$/i.test(value??'')?value:''
 function portrait(i){
 let src=roster[i][6]||roster[i][4]
 if(src&&/^(data:image|https?:)/i.test(src))return '<img class=portrait alt="PC 초상" src="'+esc(src)+'">'
@@ -12,16 +13,23 @@ return `<svg class="portrait" viewBox="0 0 90 105" aria-hidden="true"><rect widt
 function editPC(i=roster.length){
   if(!editing)return
   const [name,playerName,role,bio,head,full,token]=roster[i]||[]
-  const {gender,height}=state.pcDetails?.[i]||{}
+  const {nickname,gender,height,mainColor}=state.pcDetails?.[i]||{}
+  const customColor=pcColor(mainColor)
+  const defaultColor=pcColor(getComputedStyle(document.body).getPropertyValue('--main').trim())||'#2868b3'
   popup(`<h2>PC 시트 ${roster[i]?'수정':'추가'}</h2><small>이 탁의 모든 방문자에게 공개돼요.</small>
 <form class="pc-sheet-form" onsubmit="savePC(event,${i})">
   <label>이름<input name="character" maxlength="40" required value="${esc(name||'')}"></label>
-  <fieldset><legend>캐릭터 정보</legend><div class="pc-sheet-fields">
+  <div class="pc-sheet-fields">
+    <label>캐릭터 닉네임<input name="nickname" maxlength="40" value="${esc(nickname||'')}"></label>
     <label>플레이어<input name="player" maxlength="40" value="${esc(playerName||'')}"></label>
     <label>성별<input name="gender" maxlength="40" value="${esc(gender||'')}"></label>
-    <label>키<input name="height" maxlength="40" value="${esc(height||'')}"></label>
+    <label>키<input name="height" maxlength="40" placeholder="cm" value="${esc(height||'')}"></label>
     <label>직업·소속<input name="role" maxlength="40" value="${esc(role||'')}"></label>
-  </div></fieldset>
+  </div>
+  <div class="pc-sheet-color">
+    <label>메인 컬러 <input name="mainColor" type="color" value="${customColor||defaultColor}" ${customColor?'':'disabled'}></label>
+    <label><input name="defaultColor" type="checkbox" ${customColor?'':'checked'} onchange="this.form.elements.mainColor.disabled=this.checked"> 기본 색상 사용</label>
+  </div>
   <label>추가 정보<textarea name="bio" rows="5" maxlength="2000">${esc(bio||'')}</textarea></label>
   ${imgField('두상',head)}${imgField('전신',full)}${imgField('토큰',token)}
   <button class="submit">저장</button>
@@ -44,21 +52,24 @@ async function savePC(e,i){
   if(!form.isConnected)return
   const pcs=roster.slice(),pcDetails=(state.pcDetails||[]).slice()
   pcs[i]=pc
-  pcDetails[i]={gender:read('gender'),height:read('height')}
+  pcDetails[i]={nickname:read('nickname'),gender:read('gender'),height:read('height'),mainColor:pcColor(fields.get('mainColor'))}
   if(await commit({...state,pcs,pcDetails}))showPC(i)
 }
 function showPC(i){
   const [name,playerName,role,bio,head,full,token]=roster[i]
-  const {gender,height}=state.pcDetails?.[i]||{}
-  const info=[['플레이어',playerName],['성별',gender],['키',height],['직업·소속',role]]
+  const {nickname,gender,height,mainColor}=state.pcDetails?.[i]||{}
+  const customColor=pcColor(mainColor)
+  const heightText=(height||'').trim().replace(/^(\d+(?:[.,]\d+)?)\s*(?:cm)?$/i,'$1 cm')
+  const info=[nickname,gender,heightText,role].map(value=>value?.trim()).filter(Boolean)
   const art=(src,label)=>src?`<img src="${esc(src)}" referrerpolicy="no-referrer" alt="${label}">`:`<span>${label}</span>`
-  popup(`<div class="pc-sheet">
+  popup(`<div class="pc-sheet"${customColor?` style="--main:${customColor}"`:''}>
   <div class="pc-sheet-profile">
     <div class="pc-sheet-summary">
       <div class="pc-sheet-panel pc-sheet-head">${art(head,'두상')}</div>
       <div class="pc-sheet-panel pc-sheet-name"><h2>${esc(name)}</h2></div>
       <div class="pc-sheet-panel pc-sheet-information">
-        <dl>${info.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'—')}</dd></div>`).join('')}</dl>
+        ${info.length?`<div class="pc-sheet-details">${info.map((value,index)=>`<span>${index?'<span class="pc-sheet-divider" aria-hidden="true">|</span>':''}${esc(value)}</span>`).join('')}</div>`:''}
+        ${playerName?`<p class="pc-sheet-player">플레이어: ${esc(playerName)}</p>`:''}
       </div>
     </div>
     <div class="pc-sheet-panel pc-sheet-bio"><h3>추가 정보</h3><p class="paper">${esc(bio||'')}</p></div>

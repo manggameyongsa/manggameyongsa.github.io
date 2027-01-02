@@ -300,10 +300,10 @@ dialog:has(.pc-sheet){width:min(96vw,1440px);max-width:none;max-height:94dvh;pad
 .pc-sheet-name{display:flex;align-items:center}
 .pc-sheet-name h2{font:700 clamp(32px,4.2vw,72px)/1.08 Georgia,Batang,serif;color:var(--ink);word-break:keep-all}
 .pc-sheet h3{font-size:14px;margin:0 0 10px}
-.pc-sheet-information dl{display:grid;gap:8px;margin:0}
-.pc-sheet-information dl>div{display:grid;grid-template-columns:minmax(5em,max-content) minmax(0,1fr);align-items:baseline;gap:12px}
-.pc-sheet-information dt{font-size:13px;color:var(--muted)}
-.pc-sheet-information dd{font-size:15px;line-height:1.45;color:var(--ink);margin:0}
+.pc-sheet-details{display:flex;flex-wrap:wrap;gap:.2em .5em;color:var(--main);line-height:1.45;overflow-wrap:anywhere}
+.pc-sheet-details>span{min-width:0}
+.pc-sheet-divider{margin-inline-end:.5em}
+.pc-sheet-player{margin:.4em 0 0;color:var(--muted);font-size:13px}
 .pc-sheet-bio .paper{margin:0}
 .pc-sheet-full{isolation:isolate;min-height:clamp(400px,76dvh,790px);background:radial-gradient(ellipse at 54% 100%,var(--tone-103),transparent 72%)}
 .pc-sheet-full>img{width:auto;max-width:100%;margin-inline:auto;object-position:center bottom;z-index:0}
@@ -312,15 +312,15 @@ dialog:has(.pc-sheet){width:min(96vw,1440px);max-width:none;max-height:94dvh;pad
 .pc-sheet-token img{object-position:center bottom;filter:drop-shadow(0 8px 10px rgb(34 54 76 / .18))}
 .pc-sheet-edit{margin-top:14px}
 .pc-sheet-form{text-align:left;margin-top:12px}
-.pc-sheet-form>fieldset:not(.media){border:1px solid var(--border);border-radius:9px;padding:0 12px;min-width:0}
 .pc-sheet-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.pc-sheet-color,.pc-sheet-color label{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.pc-sheet-color{gap:4px 18px;margin-bottom:12px}
+.pc-sheet-color input{margin:0}
 @media(max-width:640px){
   .pc-sheet{grid-template-columns:1fr}
   .pc-sheet-profile{gap:24px}
   .pc-sheet-full{min-height:clamp(300px,48dvh,460px)}
   .pc-sheet-token{bottom:5%}
   .pc-sheet-name h2{font-size:clamp(28px,8vw,46px)}
-  .pc-sheet-information dl>div{gap:6px}
-  .pc-sheet-information dt{font-size:12px}
-  .pc-sheet-information dd{font-size:13px}
+  .pc-sheet-details{font-size:13px}
 }
