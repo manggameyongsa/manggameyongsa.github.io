@@ -17,7 +17,7 @@ function editPC(i=roster.length){
 <form class="pc-sheet-form" onsubmit="savePC(event,${i})">
   <label>이름<input name="character" maxlength="40" required value="${esc(name||'')}"></label>
   <fieldset><legend>캐릭터 정보</legend><div class="pc-sheet-fields">
-    <label>플레이어 이름<input name="player" maxlength="40" value="${esc(playerName||'')}"></label>
+    <label>플레이어<input name="player" maxlength="40" value="${esc(playerName||'')}"></label>
     <label>성별<input name="gender" maxlength="40" value="${esc(gender||'')}"></label>
     <label>키<input name="height" maxlength="40" value="${esc(height||'')}"></label>
     <label>직업·소속<input name="role" maxlength="40" value="${esc(role||'')}"></label>
@@ -50,7 +50,7 @@ async function savePC(e,i){
 function showPC(i){
   const [name,playerName,role,bio,head,full,token]=roster[i]
   const {gender,height}=state.pcDetails?.[i]||{}
-  const info=[['플레이어 이름',playerName],['성별',gender],['키',height],['직업·소속',role]]
+  const info=[['플레이어',playerName],['성별',gender],['키',height],['직업·소속',role]]
   const art=(src,label)=>src?`<img src="${esc(src)}" referrerpolicy="no-referrer" alt="${label}">`:`<span>${label}</span>`
   popup(`<div class="pc-sheet">
   <div class="pc-sheet-profile">
@@ -58,7 +58,6 @@ function showPC(i){
       <div class="pc-sheet-panel pc-sheet-head">${art(head,'두상')}</div>
       <div class="pc-sheet-panel pc-sheet-name"><h2>${esc(name)}</h2></div>
       <div class="pc-sheet-panel pc-sheet-information">
-        <h3>캐릭터 정보</h3>
         <dl>${info.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'—')}</dd></div>`).join('')}</dl>
       </div>
     </div>
