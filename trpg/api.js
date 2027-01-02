@@ -44,7 +44,7 @@ async function trpgApi(path, { method = 'GET', body, token } = {}) {
   let response
   try {
     response = await fetch(archiveApi + '/api' + path, {
-      method, headers, credentials: 'omit', cache: 'no-store',
+      method, headers, credentials: 'include', cache: 'no-store',
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {

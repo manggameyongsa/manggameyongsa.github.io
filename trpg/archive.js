@@ -43,7 +43,19 @@ async function refreshArchive() {
 
 async function start() {
   try {
-    await refreshArchive()
+    const [{tables},{admin:rememberedAdmin,editor:rememberedEditor}]=await Promise.all([
+      trpgApi('/archive'),trpgApi('/auth/session'),
+    ])
+    data=tables
+    adminSession=rememberedAdmin
+    editorSession=rememberedEditor
+    if(editorSession){
+      try{
+        const saved=JSON.parse(localStorage.getItem('trpg-editor-name'))
+        if(saved?.table===editorSession.table&&typeof saved.name==='string')player=saved.name
+      }catch{}
+    }
+    render()
   } catch (error) {
     const message = document.createElement('p')
     message.textContent = error.message
@@ -372,7 +384,7 @@ async function decompressLogFile(encoded){
 
 async function readLog(path,password) {
   const entry=password === undefined ? await trpgApi(path)
-    : await trpgApi(path+'/unlock', {method:'POST',body:{credential:await passwordCredential(password,path)}})
+    : await trpgApi(path+'/unlock', {method:'POST',body:{credential:await passwordCredential(password,path),remember:true}})
   if(entry.htmlGzip)entry.html=await decompressLogFile(entry.htmlGzip)
   return entry
 }
@@ -393,15 +405,13 @@ async function view(k,j,type,only=false){
     return
   }
   const path=logPath(k,j,round)
-  if(!marker.locked){
-    try {
-      const content=await readLog(path)
-      if(body.isConnected)showLog(body,content)
-      return
-    } catch(error){
-      if(!body.isConnected)return
-      if(error.status!==401){body.textContent=error.message;return}
-    }
+  try {
+    const content=await readLog(path)
+    if(body.isConnected)showLog(body,content)
+    return
+  } catch(error){
+    if(!body.isConnected)return
+    if(error.status!==401){body.textContent=error.message;return}
   }
   body.innerHTML=passwordFields('로그 열람 비밀번호','열기')
   body.firstElementChild.onsubmit=(event)=>{
@@ -439,9 +449,17 @@ function askPassword(title,label,button,action,min=1){
   form.onsubmit=event=>{event.preventDefault();submitPassword(form,action)}
 }
 
+async function rememberLogin(path,credentials){
+  const issued=await trpgApi(path,{method:'POST',body:{...credentials,remember:true}})
+  const stored=(await trpgApi('/auth/session'))[issued.role]
+  if(stored?.table===issued.table)return stored
+  // If the browser blocks the cookie, keep a short session in the current page.
+  return trpgApi(path,{method:'POST',body:credentials})
+}
+
 function adminForm(){
   askPassword('관리자 로그인','관리자 비밀번호','로그인',async password=>{
-    adminSession=await trpgApi('/auth/admin',{method:'POST',body:{password}})
+    adminSession=await rememberLogin('/auth/admin',{password})
     dirty=false
     render()
   })
@@ -452,21 +470,27 @@ function tableLogin(form){
   const name=form.elements.player.value
   return submitPassword(form,async password=>{
     const path='/tables/'+table
-    editorSession=await trpgApi(path+'/login',{method:'POST',body:{credential:await passwordCredential(password,path)}})
+    editorSession=await rememberLogin(path+'/login',{credential:await passwordCredential(password,path)})
     player=name
+    try{localStorage.setItem('trpg-editor-name',JSON.stringify({table,name}))}catch{}
     render()
   })
 }
 
 async function logout(asAdmin){
   const session=asAdmin?adminSession:editorSession
-  if(asAdmin)adminSession=undefined
-  else{editorSession=undefined;guest=-1;player=''}
-  render()
-  if(validSession(session)){
-    try{await trpgApi('/auth/logout',{method:'POST',token:session.token})}
-    catch(error){if(error.status!==401)alert(error.message)}
+  const role=asAdmin?'admin':'editor'
+  try{
+    await trpgApi('/auth/logout',{method:'POST',token:session?.token,body:{role}})
+  }catch(error){
+    if(error.status!==401){alert(error.message);return}
   }
+  if(asAdmin)adminSession=undefined
+  else{
+    editorSession=undefined;guest=-1;player=''
+    try{localStorage.removeItem('trpg-editor-name')}catch{}
+  }
+  render()
 }
 
 function passwordForm(){
